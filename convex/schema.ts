@@ -1,6 +1,6 @@
-// convex/schema.ts CORRIGIDO COMPLETO
-import { defineTable, defineSchema } from "convex/server";
+import { defineTable } from "convex/server";
 import { v } from "convex/values";
+
 
 // Table: users
 export const users = defineTable({
@@ -10,8 +10,10 @@ export const users = defineTable({
   email: v.string(),
   first_name: v.string(),
   last_name: v.string(),
-  role: v.string(),
+  registration_date: v.number(),
+  is_admin: v.boolean(),
 });
+
 
 // Table: books
 export const books = defineTable({
@@ -21,9 +23,10 @@ export const books = defineTable({
   isbn: v.string(),
   publication_year: v.number(),
   genre: v.string(),
-  quantity: v.number(),
-  available: v.number(),
+  available_copies: v.number(),
+  total_copies: v.number(),
 });
+
 
 // Table: loans
 export const loans = defineTable({
@@ -31,14 +34,7 @@ export const loans = defineTable({
   user_id: v.id("users"),
   book_id: v.id("books"),
   loan_date: v.number(),
-  return_date: v.optional(v.number()),
+  return_date: v.number(),
   due_date: v.number(),
-  status: v.string(),
-});
-
-// DEFAULT EXPORT OBRIGATÓRIO
-export default defineSchema({
-  users,
-  books,
-  loans,
+  is_returned: v.boolean(),
 });

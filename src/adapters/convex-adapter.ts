@@ -14,15 +14,12 @@ export class RealConvexAdapter {
     console.log("📍 Convex URL:", this.convexUrl);
     
     try {
-      // 1. Debug: ver estrutura do blueprint
       console.log("🔍 Estrutura do blueprint recebido:");
       console.log("databaseSchema:", blueprint.databaseSchema);
       
-      // 2. Gerar schema Convex
       const convexSchema = this.generateConvexSchema(blueprint.databaseSchema);
       console.log("📄 Schema Convex gerado");
       
-      // 3. Salvar arquivo schema.ts
       await this.saveSchemaFile(convexSchema);
       console.log("💾 Arquivo schema.ts salvo");
       
@@ -70,8 +67,7 @@ export class RealConvexAdapter {
     const tablesCode = tables.map((table: any) => {
       const tableName = table.name;
       const fields = (table.columns || []).map((col: any) => {
-        const fieldType = this.mapTypeToConvex(col.type, col.name);
-        // CORRETO: Apenas vírgula no final, sem comentários
+        const fieldType = this.mapTypeToConvex(col.type, col.name, tableName);
         return `  ${col.name}: ${fieldType},`;
       }).join('\n');
       
@@ -98,28 +94,34 @@ ${tablesCode}
     return ["users", "books"];
   }
 
-  private mapTypeToConvex(type: string, fieldName: string): string {
-  const typeMap: { [key: string]: string } = {
-    'VARCHAR': 'v.string()',
-    'TEXT': 'v.string()', 
-    'INTEGER': 'v.number()',
-    'INT': 'v.number()',
-    'UUID': 'v.string()',
-    'TIMESTAMP': 'v.number()', // Datas como timestamps
-    'BOOLEAN': 'v.boolean()',
-    'ENUM': 'v.string()'
-  };
-  
-  // Mapeamento inteligente baseado no nome do campo
-  if (fieldName.includes('email')) return 'v.string()';
-  if (fieldName.includes('password')) return 'v.string()';
-  if (fieldName === 'id') return 'v.id()';
-  if (fieldName.includes('_id')) return 'v.id()'; // Campos com _id são referências
-  if (fieldName.includes('date') || fieldName.includes('_at')) return 'v.number()'; // Datas como timestamps
-  if (fieldName.includes('is_') || fieldName.includes('has_')) return 'v.boolean()'; // Campos booleanos
-  
-  return typeMap[type?.toUpperCase()] || 'v.string()';
-}
+  // ✅ Corrigido: adiciona o nome da tabela ao v.id()
+  private mapTypeToConvex(type: string, fieldName: string, tableName: string): string {
+    const typeMap: { [key: string]: string } = {
+      'VARCHAR': 'v.string()',
+      'TEXT': 'v.string()', 
+      'INTEGER': 'v.number()',
+      'INT': 'v.number()',
+      'UUID': 'v.string()',
+      'TIMESTAMP': 'v.number()',
+      'BOOLEAN': 'v.boolean()',
+      'ENUM': 'v.string()'
+    };
+
+    // Mapeamento inteligente com correção para Convex moderno
+    if (fieldName === 'id') return `v.id("${tableName}")`; // chave primária
+    if (fieldName.endsWith('_id')) {
+      const ref = fieldName.replace('_id', '');
+      return `v.id("${ref}s")`; // referência (ex: user_id → v.id("users"))
+    }
+
+    if (fieldName.includes('email')) return 'v.string()';
+    if (fieldName.includes('password')) return 'v.string()';
+    if (fieldName.includes('date') || fieldName.includes('_at')) return 'v.number()';
+    if (fieldName.startsWith('is_') || fieldName.startsWith('has_')) return 'v.boolean()';
+
+    return typeMap[type?.toUpperCase()] || 'v.string()';
+  }
+
   private async saveSchemaFile(schemaContent: string): Promise<void> {
     const schemaPath = path.join(process.cwd(), 'convex', 'schema.ts');
     
